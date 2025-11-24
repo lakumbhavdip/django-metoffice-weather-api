@@ -1,0 +1,600 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FarmSetu Weather Data Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .control-group select,
+        .control-group input {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-fetch {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-fetch:hover {
+            background: #218838;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .chart-container {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .chart-container h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f5f5f5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌤️ FarmSetu Weather Data Dashboard</h1>
+            <p>UK MetOffice Climate Data Visualization - Powered by Django Templates</p>
+        </div>
+
+        <div class="content">
+            <div id="message-container">
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="{% if message.tags == 'error' %}error{% else %}success{% endif %}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+
+            {% csrf_token %}
+
+            <!-- Django Template Form - Server-side rendering -->
+            <form method="get" action="{% url 'home' %}" id="filter-form">
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="parameter">Weather Parameter</label>
+                        <select name="parameter" id="parameter">
+                            {% for param in parameters %}
+                                <option value="{{ param.code }}" {% if param.code == current_parameter %}selected{% endif %}>
+                                    {{ param.name }} ({{ param.code }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="region">Region</label>
+                        <select name="region" id="region">
+                            {% for reg in regions %}
+                                <option value="{{ reg.code }}" {% if reg.code == current_region %}selected{% endif %}>
+                                    {{ reg.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="year_from">Year From</label>
+                        <input type="number" name="year_from" id="yearFrom" 
+                               value="{{ year_from|default:'' }}" 
+                               placeholder="e.g., 2000" min="1800" max="2024">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="year_to">Year To</label>
+                        <input type="number" name="year_to" id="yearTo" 
+                               value="{{ year_to|default:'' }}" 
+                               placeholder="e.g., 2023" min="1800" max="2024">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="month">Month (Optional)</label>
+                        <select name="month" id="month">
+                            <option value="">All Months</option>
+                            <option value="1" {% if month == '1' %}selected{% endif %}>January</option>
+                            <option value="2" {% if month == '2' %}selected{% endif %}>February</option>
+                            <option value="3" {% if month == '3' %}selected{% endif %}>March</option>
+                            <option value="4" {% if month == '4' %}selected{% endif %}>April</option>
+                            <option value="5" {% if month == '5' %}selected{% endif %}>May</option>
+                            <option value="6" {% if month == '6' %}selected{% endif %}>June</option>
+                            <option value="7" {% if month == '7' %}selected{% endif %}>July</option>
+                            <option value="8" {% if month == '8' %}selected{% endif %}>August</option>
+                            <option value="9" {% if month == '9' %}selected{% endif %}>September</option>
+                            <option value="10" {% if month == '10' %}selected{% endif %}>October</option>
+                            <option value="11" {% if month == '11' %}selected{% endif %}>November</option>
+                            <option value="12" {% if month == '12' %}selected{% endif %}>December</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button type="submit" class="btn-primary">📊 Load Data</button>
+                    <button type="button" class="btn-secondary" onclick="loadStatistics()">📈 Statistics</button>
+                    <button type="button" class="btn-fetch" onclick="fetchNewData()">⬇️ Fetch from MetOffice</button>
+                </div>
+            </form>
+
+            <!-- Statistics Display - Django Template -->
+            {% if stats.count > 0 %}
+            <div class="stats">
+                <div class="stat-card">
+                    <h3>Average Value</h3>
+                    <div class="value">
+                        {% if stats.avg_value %}
+                            {{ stats.avg_value|floatformat:2 }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <h3>Maximum Value</h3>
+                    <div class="value">
+                        {% if stats.max_value %}
+                            {{ stats.max_value|floatformat:2 }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <h3>Minimum Value</h3>
+                    <div class="value">
+                        {% if stats.min_value %}
+                            {{ stats.min_value|floatformat:2 }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Records</h3>
+                    <div class="value">{{ stats.count|default:0 }}</div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Charts Container - Using Chart.js with Django data -->
+            <div id="charts-container">
+                {% if yearly_data %}
+                    <div class="chart-container">
+                        <h2>Yearly Trend - {{ current_parameter }} for {{ current_region }}</h2>
+                        <canvas id="yearlyChart"></canvas>
+                    </div>
+                {% endif %}
+
+                {% if monthly_data %}
+                    <div class="chart-container">
+                        <h2>Monthly Distribution - {{ current_parameter }} for {{ current_region }}</h2>
+                        <canvas id="monthlyChart"></canvas>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Data Table - Django Template -->
+            {% if weather_data %}
+            <div class="chart-container">
+                <h2>Data Table</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Year</th>
+                            <th>Month</th>
+                            <th>Parameter</th>
+                            <th>Region</th>
+                            <th>Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in weather_data %}
+                        <tr>
+                            <td>{{ item.year }}</td>
+                            <td>{{ item.month }}</td>
+                            <td>{{ item.parameter }}</td>
+                            <td>{{ item.region }}</td>
+                            <td>
+                                {% if item.value %}
+                                    {{ item.value|floatformat:2 }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // Django template data passed to JavaScript (properly serialized JSON)
+        const yearlyData = {{ yearly_data|safe }};
+        const monthlyData = {{ monthly_data|safe }};
+        const currentParameter = "{{ current_parameter }}";
+        const currentRegion = "{{ current_region }}";
+        const recentYears = {{ recent_years|safe }};
+
+        // Initialize charts when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            if (yearlyData && yearlyData.length > 0) {
+                renderYearlyChart();
+            }
+            if (monthlyData && Object.keys(monthlyData).length > 0) {
+                renderMonthlyChart();
+            }
+        });
+
+        function renderYearlyChart() {
+            const ctx = document.getElementById('yearlyChart');
+            if (!ctx) return;
+
+            const years = yearlyData.map(item => item.year);
+            const values = yearlyData.map(item => item.value);
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: [{
+                        label: currentParameter,
+                        data: values,
+                        borderColor: 'rgb(102, 126, 234)',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderMonthlyChart() {
+            const ctx = document.getElementById('monthlyChart');
+            if (!ctx) return;
+
+            const monthlyLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const colors = [
+                'rgb(102, 126, 234)',
+                'rgb(118, 75, 162)',
+                'rgb(255, 99, 132)',
+                'rgb(54, 162, 235)',
+                'rgb(255, 206, 86)'
+            ];
+
+            const datasets = recentYears.map((year, idx) => {
+                const monthValues = [];
+                for (let month = 1; month <= 12; month++) {
+                    monthValues.push(monthlyData[year] && monthlyData[year][month] ? monthlyData[year][month] : null);
+                }
+                return {
+                    label: year.toString(),
+                    data: monthValues,
+                    borderColor: colors[idx % colors.length],
+                    backgroundColor: colors[idx % colors.length].replace('rgb', 'rgba').replace(')', ', 0.1)'),
+                    tension: 0.4
+                };
+            });
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: monthlyLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function showMessage(message, type = 'success') {
+            const container = document.getElementById('message-container');
+            container.innerHTML = `<div class="${type}">${message}</div>`;
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 5000);
+        }
+
+        async function loadStatistics() {
+            const form = document.getElementById('filter-form');
+            const formData = new FormData(form);
+            const params = new URLSearchParams(formData);
+            
+            try {
+                const response = await fetch(`/api/weather/statistics/?${params.toString()}`);
+                const stats = await response.json();
+                
+                // Update statistics display
+                const statsContainer = document.querySelector('.stats');
+                if (statsContainer && stats.overall) {
+                    statsContainer.innerHTML = `
+                        <div class="stat-card">
+                            <h3>Average Value</h3>
+                            <div class="value">${stats.overall.avg_value ? stats.overall.avg_value.toFixed(2) : 'N/A'}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Maximum Value</h3>
+                            <div class="value">${stats.overall.max_value ? stats.overall.max_value.toFixed(2) : 'N/A'}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Minimum Value</h3>
+                            <div class="value">${stats.overall.min_value ? stats.overall.min_value.toFixed(2) : 'N/A'}</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Total Records</h3>
+                            <div class="value">${stats.overall.count || 0}</div>
+                        </div>
+                    `;
+                    statsContainer.style.display = 'grid';
+                }
+            } catch (error) {
+                showMessage('Error loading statistics: ' + error.message, 'error');
+            }
+        }
+
+        async function fetchNewData() {
+            const parameter = document.getElementById('parameter').value;
+            const region = document.getElementById('region').value;
+
+            showMessage('Fetching data from MetOffice...', 'success');
+
+            try {
+                const response = await fetch('/fetch-data/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        parameter_code: parameter,
+                        region_code: region,
+                        date_type: 'date'
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(
+                        `Success! Created ${result.records_created} records, Updated ${result.records_updated} records.`,
+                        'success'
+                    );
+                    // Reload page to show new data
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                } else {
+                    showMessage('Error: ' + (result.error || 'Failed to fetch data'), 'error');
+                }
+            } catch (error) {
+                showMessage('Error fetching data: ' + error.message, 'error');
+            }
+        }
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+</body>
+</html>
